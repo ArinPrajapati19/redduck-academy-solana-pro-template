@@ -40,7 +40,7 @@ export const setupVault = async (): Promise<VaultFixture> => {
   );
 
   const initIx = await program.methods
-    .initialize()
+    .initialize([oracle.publicKey])
     .accountsPartial({
       admin: payer.publicKey,
       mint,

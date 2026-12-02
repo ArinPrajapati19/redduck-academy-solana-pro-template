@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use crate::VaultError;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::Config;
@@ -23,11 +24,13 @@ pub struct Initialize<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
+pub fn initialize(ctx: Context<Initialize>, allowed_keys: Vec<Pubkey>) -> Result<()> {
+    require!(allowed_keys.len() <= Config::MAX_KEYS, VaultError::TooManyKeys);
     ctx.accounts.config.set_inner(Config {
         admin: ctx.accounts.admin.key(),
         mint: ctx.accounts.mint.key(),
         bump: ctx.bumps.config,
+        allowed_keys,
     });
     Ok(())
 }
