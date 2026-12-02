@@ -42,13 +42,14 @@ pub fn stake(ctx: Context<Stake>, amount: u64) -> Result<()> {
         ctx.accounts.mint.decimals,
     )?;
     let staker = &mut ctx.accounts.staker;
+    let pool = &mut ctx.accounts.pool;
+    crate::settle_staker(staker, pool)?;
     staker.owner = ctx.accounts.owner.key();
     staker.bump = ctx.bumps.staker;
     staker.stake = staker
         .stake
         .checked_add(amount)
         .ok_or(PoolError::MathOverflow)?;
-    let pool = &mut ctx.accounts.pool;
     pool.total_staked = pool
         .total_staked
         .checked_add(amount)

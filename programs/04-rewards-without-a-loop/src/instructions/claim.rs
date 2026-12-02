@@ -20,6 +20,7 @@ pub struct Claim<'info> {
 }
 
 pub fn claim(ctx: Context<Claim>) -> Result<()> {
+    crate::settle_staker(&mut ctx.accounts.staker, &ctx.accounts.pool)?;
     let amount = ctx.accounts.staker.pending;
     ctx.accounts.staker.pending = 0;
     if amount == 0 {

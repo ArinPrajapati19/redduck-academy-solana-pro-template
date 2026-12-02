@@ -21,9 +21,10 @@ pub struct Unstake<'info> {
 
 pub fn unstake(ctx: Context<Unstake>, amount: u64) -> Result<()> {
     let staker = &mut ctx.accounts.staker;
-    require!(staker.stake >= amount, PoolError::InsufficientStake);
-    staker.stake -= amount;
     let pool = &mut ctx.accounts.pool;
+    require!(staker.stake >= amount, PoolError::InsufficientStake);
+    crate::settle_staker(staker, pool)?;
+    staker.stake -= amount;
     pool.total_staked = pool
         .total_staked
         .checked_sub(amount)
