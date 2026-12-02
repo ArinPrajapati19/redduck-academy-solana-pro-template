@@ -1,5 +1,10 @@
 import { BN } from "@coral-xyz/anchor";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import {
+  Ed25519Program,
+  Keypair,
+  PublicKey,
+  SYSVAR_INSTRUCTIONS_PUBKEY,
+} from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
 import { sendIxs } from "../helpers";
@@ -17,34 +22,54 @@ export const accrue = async (
   await sendIxs(env.context, [env.payer], ix);
 };
 
-export const payReward = async (
+export const claim = async (
   env: RewardsFixture,
+  caller: Keypair,
+  callerTokens: PublicKey,
   owner: PublicKey,
   ownerTokens: PublicKey,
 ) => {
   const ix = await env.program.methods
-    .payReward()
+    .claim()
     .accountsPartial({
-      admin: env.payer.publicKey,
+      caller: caller.publicKey,
       user: env.userAccount(owner),
       mint: env.mint,
       userTokens: ownerTokens,
+      callerTokens,
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .instruction();
-  await sendIxs(env.context, [env.payer], ix);
+  await sendIxs(env.context, [caller], ix);
+};
+
+export const priceMessage = (price: BN, publishTime: number): Buffer => {
+  const priceBuf = price.toArrayLike(Buffer, "le", 8);
+  const timeBuf = Buffer.alloc(8);
+  timeBuf.writeBigInt64LE(BigInt(publishTime), 0);
+  return Buffer.concat([priceBuf, timeBuf]);
 };
 
 export const setPrice = async (
   env: RewardsFixture,
   price: BN,
-  signer: Keypair = env.bot,
+  publishTime?: number,
+  oracle: Keypair = env.oracle,
+  payer: Keypair = env.stranger,
 ) => {
+  const clock = await env.context.banksClient.getClock();
+  const ts = publishTime ?? Number(clock.unixTimestamp);
+  const edIx = Ed25519Program.createInstructionWithPrivateKey({
+    privateKey: oracle.secretKey,
+    message: priceMessage(price, ts),
+  });
   const ix = await env.program.methods
-    .setPrice(price)
-    .accountsPartial({ bot: signer.publicKey })
+    .setPrice()
+    .accountsPartial({
+      instructions: SYSVAR_INSTRUCTIONS_PUBKEY,
+    })
     .instruction();
-  await sendIxs(env.context, [signer], ix);
+  await sendIxs(env.context, [payer], edIx, ix);
 };
 
 export const buy = async (
